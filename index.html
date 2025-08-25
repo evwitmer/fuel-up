@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Paid Acquisition Performance: Ad Spend vs. Users (July 2025)</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js for the graph -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Custom style for chart tooltips */
+        .chartjs-tooltip {
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-family: 'Inter', sans-serif;
+        }
+        .chartjs-tooltip-key {
+            display: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 antialiased">
+
+    <div class="container mx-auto p-4 sm:p-6 md:p-8">
+        <div class="bg-white p-6 sm:p-8 rounded-2xl shadow-lg">
+            <div class="text-center mb-6">
+                <h1 class="text-2xl sm:text-3xl font-bold text-gray-900">Paid Acquisition Performance: Ad Spend vs. Users</h1>
+                <p class="text-gray-500 mt-2 text-sm sm:text-base">Analysis of estimated monthly ad spend and resulting traffic for July 2025.</p>
+            </div>
+            
+            <!-- Dropdown for view selection -->
+            <div class="max-w-xs mx-auto mb-6">
+                <label for="viewSelector" class="block text-sm font-medium text-gray-700 mb-1">Select View:</label>
+                <select id="viewSelector" class="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
+                    <option value="search" selected>Paid Search</option>
+                    <option value="social">Paid Social</option>
+                    <option value="combined">Both Combined</option>
+                </select>
+            </div>
+
+            <!-- Canvas element for the chart -->
+            <div class="relative h-[300px] sm:h-[400px] md:h-[500px]">
+                 <canvas id="adSpendChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Data Setup ---
+        // An array of objects containing the data for each company for both channels.
+        const companyData = [
+            { name: 'Gfuel', initial: 'G', searchUsers: 3000, searchSpend: 7860, socialUsers: 12500, socialSpend: 45500 },
+            { name: 'Ultima Replenisher', initial: 'U', searchUsers: 24000, searchSpend: 31200, socialUsers: 2000, socialSpend: 10500 },
+            { name: 'Feels Good', initial: 'F', searchUsers: 13500, searchSpend: 27000, socialUsers: 940, socialSpend: 1410 },
+            { name: 'Drip Drop', initial: 'D', searchUsers: 6500, searchSpend: 34125, socialUsers: 3400, socialSpend: 11560 },
+            { name: 'Add Buoy', initial: 'A', searchUsers: 23500, searchSpend: 123375, socialUsers: 1500, socialSpend: 5250 }
+        ];
+
+        let adSpendChart = null; // To hold the chart instance
+
+        // --- Point Style Generation ---
+        function createPointStyle(data) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.width = 40;
+                img.height = 40;
+                img.onload = () => resolve(img);
+                img.onerror = () => resolve(createTextCanvas('?', 40, 40));
+                const canvas = createTextCanvas(data.initial, 40, 40);
+                img.src = canvas.toDataURL();
+            });
+        }
+
+        function createTextCanvas(text, width, height) {
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const context = canvas.getContext('2d');
+            context.fillStyle = '#4B5563'; // gray-600
+            context.beginPath();
+            context.arc(width / 2, height / 2, width / 2, 0, Math.PI * 2);
+            context.fill();
+            context.fillStyle = 'white';
+            context.font = 'bold 20px Inter';
+            context.textAlign = 'center';
+            context.textBaseline = 'middle';
+            context.fillText(text, width / 2, height / 2 + 1);
+            return canvas;
+        }
+
+        // --- Chart Update Function ---
+        async function updateChart(view = 'search') {
+            const ctx = document.getElementById('adSpendChart').getContext('2d');
+
+            // Prepare data based on the selected view
+            const processedData = companyData.map(d => {
+                let users = 0;
+                let spend = 0;
+                switch (view) {
+                    case 'social':
+                        users = d.socialUsers;
+                        spend = d.socialSpend;
+                        break;
+                    case 'combined':
+                        users = d.searchUsers + d.socialUsers;
+                        spend = d.searchSpend + d.socialSpend;
+                        break;
+                    case 'search':
+                    default:
+                        users = d.searchUsers;
+                        spend = d.searchSpend;
+                        break;
+                }
+                return { ...d, users, spend };
+            });
+
+            const chartData = processedData.map(d => ({ x: d.users, y: d.spend }));
+            const pointStyles = await Promise.all(processedData.map(createPointStyle));
+
+            // Destroy the old chart instance if it exists
+            if (adSpendChart) {
+                adSpendChart.destroy();
+            }
+
+            // Create a new chart instance
+            adSpendChart = new Chart(ctx, {
+                type: 'scatter',
+                data: {
+                    datasets: [{
+                        label: 'Companies',
+                        data: chartData,
+                        pointStyle: pointStyles,
+                        pointRadius: 20,
+                        pointHoverRadius: 25,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            enabled: true,
+                            callbacks: {
+                                label: function(context) {
+                                    const index = context.dataIndex;
+                                    const data = processedData[index];
+                                    const spendFormatted = data.spend.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+                                    const usersFormatted = data.users.toLocaleString('en-US');
+                                    return `${data.name}: ${spendFormatted} | ${usersFormatted} Users`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Total Users in July 2025',
+                                font: { size: 14, weight: '600' },
+                                color: '#4B5563'
+                            },
+                            ticks: {
+                                callback: value => (value / 1000) + 'k'
+                            },
+                            grid: { color: '#E5E7EB' }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Estimated Amount Spent ($)',
+                                font: { size: 14, weight: '600' },
+                                color: '#4B5563'
+                            },
+                            ticks: {
+                                callback: value => value >= 1000 ? '$' + (value / 1000) + 'k' : '$' + value
+                            },
+                            grid: { color: '#E5E7EB' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- Event Listener ---
+        document.getElementById('viewSelector').addEventListener('change', (e) => {
+            updateChart(e.target.value);
+        });
+
+        // Initial chart render
+        updateChart('search');
+    </script>
+</body>
+</html>
